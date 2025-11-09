@@ -40,6 +40,12 @@ gem "thruster", require: false
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", "~> 1.2"
 
+# Bitcoin wallet dependencies
+gem "bitcoin-ruby", "~> 0.0.20"  # Bitcoin protocol implementation
+gem "bip_mnemonic", "~> 0.0.4"   # BIP39 mnemonic generation
+gem "faraday", "~> 2.7"          # HTTP client for JSON-RPC
+gem "attr_encrypted", "~> 4.0"   # Encryption for sensitive data
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
