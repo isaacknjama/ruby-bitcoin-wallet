@@ -1,0 +1,97 @@
+# Bitcoin Core Node Configuration
+# This file configures connection settings for Bitcoin Core RPC interface
+# Environment-specific credentials should be set via environment variables
+
+default: &default
+  # Network type: mainnet, testnet, regtest
+  network: regtest
+
+  # RPC connection settings
+  rpc:
+    host: <%= ENV.fetch('BITCOIN_RPC_HOST', '127.0.0.1') %>
+    port: <%= ENV.fetch('BITCOIN_RPC_PORT', '18446') %>
+    username: <%= ENV.fetch('BITCOIN_RPC_USER', 'polaruser') %>
+    password: <%= ENV.fetch('BITCOIN_RPC_PASSWORD', 'polarpass') %>
+    timeout: 30 # seconds
+
+  # P2P connection (for reference, not typically used directly)
+  p2p:
+    host: <%= ENV.fetch('BITCOIN_P2P_HOST', '127.0.0.1') %>
+    port: <%= ENV.fetch('BITCOIN_P2P_PORT', '19444') %>
+
+  # ZeroMQ (ZMQ) endpoints for real-time notifications
+  zmq:
+    block: <%= ENV.fetch('BITCOIN_ZMQ_BLOCK', 'tcp://127.0.0.1:28334') %>
+    tx: <%= ENV.fetch('BITCOIN_ZMQ_TX', 'tcp://127.0.0.1:29335') %>
+
+  # Wallet settings
+  wallet:
+    # Default wallet name to load/create
+    name: <%= ENV.fetch('BITCOIN_WALLET_NAME', 'development_wallet') %>
+    # Enable wallet descriptors (modern wallet format)
+    descriptors: true
+
+  # Transaction settings
+  transaction:
+    # Minimum confirmations required for incoming transactions
+    min_confirmations: 1
+    # Fee estimation mode: ECONOMICAL or CONSERVATIVE
+    fee_estimate_mode: 'ECONOMICAL'
+    # Default fee rate in sat/vB if estimation fails
+    fallback_fee_rate: 1
+
+  # Monitoring and health checks
+  monitoring:
+    # Interval to check node health (seconds)
+    health_check_interval: 60
+    # Alert if blocks are older than this (seconds)
+    max_block_age: 3600
+
+development:
+  <<: *default
+  # Development uses regtest by default
+  network: regtest
+  rpc:
+    host: <%= ENV.fetch('BITCOIN_RPC_HOST', '127.0.0.1') %>
+    port: <%= ENV.fetch('BITCOIN_RPC_PORT', '18446') %>
+    username: <%= ENV.fetch('BITCOIN_RPC_USER', 'polaruser') %>
+    password: <%= ENV.fetch('BITCOIN_RPC_PASSWORD', 'polarpass') %>
+    timeout: 30
+  wallet:
+    name: development_wallet
+  transaction:
+    # Lower confirmations in development for faster testing
+    min_confirmations: 1
+    fallback_fee_rate: 1
+
+test:
+  <<: *default
+  # Test environment also uses regtest
+  network: regtest
+  rpc:
+    host: <%= ENV.fetch('BITCOIN_RPC_HOST', '127.0.0.1') %>
+    port: <%= ENV.fetch('BITCOIN_RPC_PORT', '18446') %>
+    username: <%= ENV.fetch('BITCOIN_RPC_USER', 'polaruser') %>
+    password: <%= ENV.fetch('BITCOIN_RPC_PASSWORD', 'polarpass') %>
+  wallet:
+    name: test_wallet
+  transaction:
+    min_confirmations: 1
+
+production:
+  <<: *default
+  # Production should use mainnet
+  network: mainnet
+  rpc:
+    # Production should have longer timeout
+    timeout: 60
+  wallet:
+    name: production_wallet
+  transaction:
+    # Higher confirmations for production
+    min_confirmations: 6
+    fee_estimate_mode: 'CONSERVATIVE'
+    fallback_fee_rate: 10
+  monitoring:
+    health_check_interval: 30
+    max_block_age: 1800
