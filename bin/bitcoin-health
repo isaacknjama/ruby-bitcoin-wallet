@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Bitcoin Core Health Check Script
+# Quick command-line tool to verify Bitcoin node connectivity
+
+set -e
+
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+PROJECT_ROOT="$( cd "$SCRIPT_DIR/.." && pwd )"
+
+# Load environment variables if .env exists
+if [ -f "$PROJECT_ROOT/.env" ]; then
+  export $(cat "$PROJECT_ROOT/.env" | grep -v '^#' | xargs)
+fi
+
+# Default values from Polar setup
+BITCOIN_RPC_HOST=${BITCOIN_RPC_HOST:-127.0.0.1}
+BITCOIN_RPC_PORT=${BITCOIN_RPC_PORT:-18446}
+BITCOIN_RPC_USER=${BITCOIN_RPC_USER:-polaruser}
+BITCOIN_RPC_PASSWORD=${BITCOIN_RPC_PASSWORD:-polarpass}
+
+echo "======================================"
+echo "Bitcoin Core Node Health Check"
+echo "======================================"
+echo ""
+echo "Testing RPC connection to:"
+echo "  Host: $BITCOIN_RPC_HOST"
+echo "  Port: $BITCOIN_RPC_PORT"
+echo "  User: $BITCOIN_RPC_USER"
+echo ""
+
+# Test RPC connection
+RESPONSE=$(curl -s --user "$BITCOIN_RPC_USER:$BITCOIN_RPC_PASSWORD" \
+  --data-binary '{"jsonrpc":"1.0","id":"health","method":"getblockchaininfo","params":[]}' \
+  -H 'content-type: text/plain;' \
+  "http://$BITCOIN_RPC_HOST:$BITCOIN_RPC_PORT/" 2>&1)
+
+# Check if curl was successful
+if [ $? -ne 0 ]; then
+  echo "ERROR: Failed to connect to Bitcoin node"
+  echo "$RESPONSE"
+  exit 1
+fi
+
+# Check if response contains error
+if echo "$RESPONSE" | grep -q '"error":null'; then
+  echo "Status: HEALTHY ✓"
+  echo ""
+
+  # Extract and display key information
+  CHAIN=$(echo "$RESPONSE" | grep -o '"chain":"[^"]*"' | cut -d'"' -f4)
+  BLOCKS=$(echo "$RESPONSE" | grep -o '"blocks":[0-9]*' | cut -d':' -f2)
+  HEADERS=$(echo "$RESPONSE" | grep -o '"headers":[0-9]*' | cut -d':' -f2)
+
+  echo "Network: $CHAIN"
+  echo "Blocks: $BLOCKS"
+  echo "Headers: $HEADERS"
+
+  # Get network info
+  NET_RESPONSE=$(curl -s --user "$BITCOIN_RPC_USER:$BITCOIN_RPC_PASSWORD" \
+    --data-binary '{"jsonrpc":"1.0","id":"health","method":"getnetworkinfo","params":[]}' \
+    -H 'content-type: text/plain;' \
+    "http://$BITCOIN_RPC_HOST:$BITCOIN_RPC_PORT/")
+
+  VERSION=$(echo "$NET_RESPONSE" | grep -o '"version":[0-9]*' | head -1 | cut -d':' -f2)
+  CONNECTIONS=$(echo "$NET_RESPONSE" | grep -o '"connections":[0-9]*' | cut -d':' -f2)
+
+  echo "Version: $VERSION"
+  echo "Connections: $CONNECTIONS"
+  echo ""
+  echo "======================================"
+  echo "All systems operational!"
+  echo "======================================"
+  exit 0
+else
+  echo "Status: UNHEALTHY ✗"
+  echo ""
+  echo "Error response:"
+  echo "$RESPONSE"
+  exit 1
+fi

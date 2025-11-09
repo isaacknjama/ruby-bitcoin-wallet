@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Development Environment Setup Script
+# This script automates the initial setup for local development
+
+set -e
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+echo ""
+echo "======================================"
+echo "Ruby Bitcoin Wallet - Dev Setup"
+echo "======================================"
+echo ""
+
+# Function to print colored messages
+print_success() {
+  echo -e "${GREEN}✓ $1${NC}"
+}
+
+print_error() {
+  echo -e "${RED}✗ $1${NC}"
+}
+
+print_info() {
+  echo -e "${YELLOW}→ $1${NC}"
+}
+
+# Check Ruby version
+print_info "Checking Ruby version..."
+RUBY_VERSION=$(ruby -v | cut -d ' ' -f2 | cut -d 'p' -f1)
+REQUIRED_VERSION=$(cat .ruby-version)
+
+if [[ "$RUBY_VERSION" == "$REQUIRED_VERSION"* ]]; then
+  print_success "Ruby $RUBY_VERSION is installed"
+else
+  print_error "Ruby version mismatch. Required: $REQUIRED_VERSION, Found: $RUBY_VERSION"
+  echo "  Install correct version with: rbenv install $REQUIRED_VERSION"
+  exit 1
+fi
+
+# Check if bundler is installed
+print_info "Checking for Bundler..."
+if ! command -v bundle &> /dev/null; then
+  print_error "Bundler not found. Installing..."
+  gem install bundler
+fi
+print_success "Bundler is available"
+
+# Install gem dependencies
+print_info "Installing Ruby dependencies..."
+if bundle check &> /dev/null; then
+  print_success "All gems are installed"
+else
+  bundle install
+  print_success "Gems installed successfully"
+fi
+
+# Setup environment variables
+print_info "Configuring environment variables..."
+if [ ! -f .env ]; then
+  cp .env.example .env
+  print_success "Created .env file from template"
+  echo "  Review .env and update if needed"
+else
+  print_success ".env file already exists"
+fi
+
+# Load environment variables
+if [ -f .env ]; then
+  export $(cat .env | grep -v '^#' | xargs)
+fi
+
+# Check Bitcoin Core connectivity
+print_info "Checking Bitcoin Core node..."
+if ./bin/bitcoin-health &> /dev/null; then
+  print_success "Bitcoin Core node is accessible"
+else
+  print_error "Cannot connect to Bitcoin Core node"
+  echo ""
+  echo "  Make sure your Polar Bitcoin node is running."
+  echo "  Expected RPC endpoint: http://127.0.0.1:18446"
+  echo ""
+  echo "  You can continue setup and start the node later."
+  read -p "  Continue anyway? (y/n) " -n 1 -r
+  echo
+  if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+    exit 1
+  fi
+fi
+
+# Setup database
+print_info "Setting up database..."
+if [ -f "storage/development.sqlite3" ]; then
+  print_success "Database already exists"
+else
+  bundle exec rails db:create
+  print_success "Database created"
+fi
+
+print_info "Running migrations..."
+bundle exec rails db:migrate
+print_success "Database migrations complete"
+
+# Setup Bitcoin wallet (if node is accessible)
+print_info "Setting up Bitcoin wallet..."
+if ./bin/bitcoin-health &> /dev/null; then
+  if bundle exec rails bitcoin:setup RAILS_ENV=development &> /dev/null; then
+    print_success "Bitcoin wallet initialized"
+  else
+    print_error "Failed to initialize Bitcoin wallet"
+    echo "  You can run 'rails bitcoin:setup' manually later"
+  fi
+else
+  echo "  Skipping (Bitcoin node not available)"
+fi
+
+# Success message
+echo ""
+echo "======================================"
+print_success "Setup Complete!"
+echo "======================================"
+echo ""
+echo "Next steps:"
+echo "  1. Start your Polar Bitcoin node (if not already running)"
+echo "  2. Run: ./bin/bitcoin-health to verify connectivity"
+echo "  3. Run: rails bitcoin:setup to initialize wallet"
+echo "  4. Run: rails server to start the application"
+echo "  5. Visit: http://localhost:3000"
+echo ""
+echo "Useful commands:"
+echo "  rails bitcoin:health      - Check Bitcoin node status"
+echo "  rails bitcoin:balance     - View wallet balance"
+echo "  rails bitcoin:newaddress  - Generate new address"
+echo "  rails console             - Rails console with Bitcoin RPC"
+echo ""
+echo "For more information, see README.md"
+echo ""
